@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">SANWay</string>
+    <string name="brand_tagline">Every desire has a way.</string>
+    <string name="foundation_message">Project foundation</string>
+</resources>

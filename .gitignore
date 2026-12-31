@@ -1,0 +1,15 @@
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+**/google-services.json
+**/service-account*.json
+**/node_modules/
+captures/
