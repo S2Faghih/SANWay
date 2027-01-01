@@ -2,4 +2,13 @@
 <resources>
     <string name="brand_tagline">هر خواسته‌ای راهی دارد.</string>
     <string name="foundation_message">نسخه پایه پروژه</string>
+    <string name="foundation_open_settings">تنظیمات</string>
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_language">زبان</string>
+    <string name="settings_language_english">انگلیسی</string>
+    <string name="settings_language_persian">فارسی</string>
+    <string name="settings_theme">پوسته</string>
+    <string name="settings_theme_system">سیستم</string>
+    <string name="settings_theme_light">روشن</string>
+    <string name="settings_theme_dark">تاریک</string>
 </resources>

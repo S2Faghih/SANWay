@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -20,19 +21,24 @@ import androidx.navigation.compose.rememberNavController
 import ir.sanway.app.R
 import ir.sanway.app.core.design.ComponentSize
 import ir.sanway.app.core.design.Spacing
+import ir.sanway.app.feature.settings.ui.SettingsRoute
 
-private const val FOUNDATION_ROUTE = "foundation"
+const val FOUNDATION_ROUTE = "foundation"
+const val SETTINGS_ROUTE = "settings"
 
 @Composable
 fun SANWayNavHost() {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = FOUNDATION_ROUTE) {
-        composable(FOUNDATION_ROUTE) { FoundationScreen() }
+        composable(FOUNDATION_ROUTE) {
+            FoundationScreen(onOpenSettings = { navController.navigate(SETTINGS_ROUTE) })
+        }
+        composable(SETTINGS_ROUTE) { SettingsRoute() }
     }
 }
 
 @Composable
-private fun FoundationScreen() {
+private fun FoundationScreen(onOpenSettings: () -> Unit) {
     Scaffold { innerPadding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(innerPadding).padding(Spacing.xl),
@@ -59,6 +65,12 @@ private fun FoundationScreen() {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Button(
+                onClick = onOpenSettings,
+                modifier = Modifier.padding(top = Spacing.xl)
+            ) {
+                Text(stringResource(R.string.foundation_open_settings))
+            }
         }
     }
 }
