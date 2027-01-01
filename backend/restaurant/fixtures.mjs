@@ -2,7 +2,9 @@ export const demoAccounts = new Map([
   ['sanway-demo-customer-a', { accountId: '10000000-0000-4000-8000-000000000001', role: 'CUSTOMER' }],
   ['sanway-demo-customer-b', { accountId: '10000000-0000-4000-8000-000000000002', role: 'CUSTOMER' }],
   ['sanway-demo-owner-a', { accountId: '20000000-0000-4000-8000-000000000001', role: 'RESTAURANT' }],
-  ['sanway-demo-owner-b', { accountId: '20000000-0000-4000-8000-000000000002', role: 'RESTAURANT' }]
+  ['sanway-demo-owner-b', { accountId: '20000000-0000-4000-8000-000000000002', role: 'RESTAURANT' }],
+  ['sanway-demo-driver-a', { accountId: '50000000-0000-4000-8000-000000000001', role: 'DRIVER' }],
+  ['sanway-demo-courier-a', { accountId: '60000000-0000-4000-8000-000000000001', role: 'COURIER' }]
 ]);
 export const restaurantId = i => '30000000-0000-4000-8000-' + String(i).padStart(12, '0');
 export const foodId = (i, j) => '40000000-0000-4000-8000-' + String(i * 100 + j).padStart(12, '0');

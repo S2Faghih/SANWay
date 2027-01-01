@@ -34,3 +34,15 @@ JSON endpoints under /api/v1, all authenticated:
 | PUT | /cart/items/:foodId | CUSTOMER | quantity (0 removes; 1..99 updates) |
 
 Search returns items and nextOffset (null on final page), deterministically ordered. Mutation methods return complete updated snapshot. Error responses are HTTP 400/401/403/404/409/500 with JSON code; Android localizes the code. Price is integer toman; SQL uses BIGINT. Availability is validated server-side, not merely in the UI. Each menu edit increases menu_version in the same transaction. PostgreSQL adapter uses serializable write transactions and consistent read snapshots; serialization conflicts return CONFLICT_RETRY. The local demo tests currently exercise SQLite; PostgreSQL integration needs a real database and verified session service.
+
+## Wallet
+
+Wallet tables, store and router live in `wallet.schema.sql`, `wallet-store.mjs` and `wallet-router.mjs`. The local demo mounts the router at `/api/v1` and creates a zero-balance wallet for every demo account, including `sanway-demo-driver-a` and `sanway-demo-courier-a`. Account and role come only from the bearer token.
+
+| Method | Path | Access | Body / query |
+|---|---|---|---|
+| GET | /wallet | any demo role | own balance, dataVersion, serverTime |
+| GET | /wallet/transactions | any demo role | cursor, limit (default 20, max 50); newest first |
+| POST | /wallet/top-ups | any demo role | requestId, amount (integer toman) |
+
+Debit is `store.debit(principal, { requestId, amount })` for tests and later phases. It is not an HTTP route. The same requestId and amount replays the stored transaction. The same requestId with a different amount or type returns 409 `REQUEST_MISMATCH`. An unaffordable debit stores one `FAILED` transaction and does not change the balance. History uses a `createdAt|id` cursor. Successful responses include `requestId`, `serverTime` and `dataVersion`; errors include `code`, `message` and `serverTime`.
