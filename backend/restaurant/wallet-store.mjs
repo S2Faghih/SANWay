@@ -195,3 +195,34 @@ export async function ensureWallets(db, accounts) {
     );
   }
 }
+
+// Demo-only history. Existing request IDs are left untouched, including a top-up made before seeding.
+const DEMO_HISTORY_PAGES = 3;
+const DEMO_HISTORY_PAGE_SIZE = 20;
+export async function seedDemoHistory(db, accountId, pages = DEMO_HISTORY_PAGES) {
+  const count = pages * DEMO_HISTORY_PAGE_SIZE;
+  await db.transaction(async tx => {
+    const wallet = (await tx.query('SELECT balance, data_version FROM wallets WHERE account_id = $1', [accountId])).rows[0];
+    if (!wallet) throw new WalletError(404, 'NOT_FOUND', 'Wallet was not found.');
+    let added = 0;
+    for (let index = 1; index <= count; index += 1) {
+      const requestId = `demo-history-${String(index).padStart(3, '0')}`;
+      const existing = (await tx.query(
+        'SELECT id FROM wallet_transactions WHERE account_id = $1 AND request_id = $2',
+        [accountId, requestId]
+      )).rows[0];
+      if (existing) continue;
+      const createdAt = new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString();
+      await tx.query(
+        'INSERT INTO wallet_transactions(id, account_id, request_id, amount, type, status, created_at) VALUES($1,$2,$3,$4,$5,$6,$7)',
+        [`71000000-0000-4000-8000-${String(index).padStart(12, '0')}`, accountId, requestId, 1_000, 'TOP_UP', 'SUCCEEDED', createdAt]
+      );
+      added += 1;
+    }
+    if (!added) return;
+    await tx.query(
+      'UPDATE wallets SET balance = balance + $1, data_version = data_version + 1 WHERE account_id = $2',
+      [added * 1_000, accountId]
+    );
+  });
+}

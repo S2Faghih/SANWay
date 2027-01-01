@@ -37,7 +37,7 @@ Search returns items and nextOffset (null on final page), deterministically orde
 
 ## Wallet
 
-Wallet tables, store and router live in `wallet.schema.sql`, `wallet-store.mjs` and `wallet-router.mjs`. The local demo mounts the router at `/api/v1` and creates a zero-balance wallet for every demo account, including `sanway-demo-driver-a` and `sanway-demo-courier-a`. Account and role come only from the bearer token.
+Wallet tables, store and router live in `wallet.schema.sql`, `wallet-store.mjs` and `wallet-router.mjs`. The local demo mounts the router at `/api/v1` and creates a zero-balance wallet for every demo account, including `sanway-demo-driver-a` and `sanway-demo-courier-a`. It also seeds 60 one-thousand-toman history rows for Customer A when those request IDs are absent. Restarting the demo does not duplicate them. Account and role come only from the bearer token.
 
 | Method | Path | Access | Body / query |
 |---|---|---|---|

@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { sqliteAdapter } from './sqlite.mjs';
-import { createWalletStore, ensureWallets } from './wallet-store.mjs';
+import { createWalletStore, ensureWallets, seedDemoHistory } from './wallet-store.mjs';
 import { createWalletRouter } from './wallet-router.mjs';
 import { demoAccounts, demoAuthenticate } from './fixtures.mjs';
 
@@ -136,4 +136,20 @@ test('history is newest first and a cursor does not skip or duplicate rows', asy
   assert.equal(seen.size, 25);
   assert.equal(seen.has(during.transaction.id), false);
   assert.equal((await call(OTHER, '/wallet/transactions?limit=20')).data.items.some(item => item.accountId === courier.accountId), false);
+});
+
+test('demo history seeds several pages once and leaves other accounts empty', async () => {
+  const before = await wallets.wallet(demoAccounts.get(CUSTOMER));
+  await seedDemoHistory(db, CUSTOMER_ID);
+  await seedDemoHistory(db, CUSTOMER_ID);
+  const after = await wallets.wallet(demoAccounts.get(CUSTOMER));
+  assert.equal(after.balance, before.balance + 60_000);
+  assert.equal(after.dataVersion, before.dataVersion + 1);
+  const page = await wallets.history(demoAccounts.get(CUSTOMER), null, 20);
+  assert.equal(page.items.length, 20);
+  assert.equal(page.items[0].requestId, 'top-up-2');
+  assert.equal(page.items.at(-1).requestId, 'demo-history-042');
+  const tail = await wallets.history(demoAccounts.get(CUSTOMER), page.nextCursor, 50);
+  assert.equal(tail.items.filter(item => item.requestId.startsWith('demo-history-')).length, 41);
+  assert.equal((await wallets.history(demoAccounts.get(DRIVER), null, 20)).items.some(item => item.requestId.startsWith('demo-history-')), false);
 });
