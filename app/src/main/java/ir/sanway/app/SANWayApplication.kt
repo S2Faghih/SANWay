@@ -3,6 +3,7 @@ package ir.sanway.app
 import android.app.Application
 import ir.sanway.app.core.di.coreModule
 import ir.sanway.app.feature.restaurant.data.foodModule
+import ir.sanway.app.feature.ride.di.rideModule
 import ir.sanway.app.feature.settings.di.settingsModule
 import ir.sanway.app.feature.settings.domain.AppSettings
 import ir.sanway.app.feature.settings.domain.SettingsApplier
@@ -25,7 +26,7 @@ class SANWayApplication : Application() {
         if (GlobalContext.getOrNull() == null) {
             startKoin {
                 androidContext(this@SANWayApplication)
-                modules(coreModule, settingsModule, foodModule)
+                modules(coreModule, settingsModule, foodModule, rideModule)
             }
         }
         val stored = runBlocking { settingsRepository.observe().first() }

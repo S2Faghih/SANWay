@@ -18,6 +18,7 @@ object Spacing {
 }
 object ComponentSize {
     val brandIcon = 112.dp
+    val pickupMarker = 48.dp
 }
 internal val SANWayTypography = Typography(
     headlineLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 40.sp),

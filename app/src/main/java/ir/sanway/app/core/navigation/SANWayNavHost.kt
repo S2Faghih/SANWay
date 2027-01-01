@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -24,10 +26,12 @@ import ir.sanway.app.core.design.ComponentSize
 import ir.sanway.app.core.design.Spacing
 import ir.sanway.app.feature.restaurant.ui.FoodDemoButton
 import ir.sanway.app.feature.restaurant.ui.foodDemoGraph
+import ir.sanway.app.feature.ride.ui.RideRequestRoute
 import ir.sanway.app.feature.settings.ui.SettingsRoute
 
 const val FOUNDATION_ROUTE = "foundation"
 const val SETTINGS_ROUTE = "settings"
+const val RIDE_REQUEST_ROUTE = "ride-request"
 
 @Composable
 fun SANWayNavHost() {
@@ -36,10 +40,14 @@ fun SANWayNavHost() {
         composable(FOUNDATION_ROUTE) {
             FoundationScreen(
                 onOpenSettings = { navController.navigate(SETTINGS_ROUTE) },
+                onOpenRide = { navController.navigate(RIDE_REQUEST_ROUTE) },
                 navController = navController
             )
         }
         composable(SETTINGS_ROUTE) { SettingsRoute() }
+        composable(RIDE_REQUEST_ROUTE) {
+            RideRequestRoute(onExit = { navController.popBackStack() })
+        }
         foodDemoGraph(navController)
     }
 }
@@ -47,11 +55,16 @@ fun SANWayNavHost() {
 @Composable
 private fun FoundationScreen(
     onOpenSettings: () -> Unit,
+    onOpenRide: () -> Unit,
     navController: NavHostController
 ) {
     Scaffold { innerPadding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(Spacing.xl),
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(innerPadding)
+                .padding(Spacing.xl),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -80,6 +93,9 @@ private fun FoundationScreen(
                 modifier = Modifier.padding(top = Spacing.xl)
             ) {
                 Text(stringResource(R.string.foundation_open_settings))
+            }
+            Button(onClick = onOpenRide) {
+                Text(stringResource(R.string.foundation_open_ride))
             }
             FoodDemoButton(navController)
         }
