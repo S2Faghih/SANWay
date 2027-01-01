@@ -1,0 +1,9 @@
+{
+  "name": "sanway-restaurant",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": { "demo": "node demo.mjs", "test": "node --test" },
+  "dependencies": { "express": "4.21.2", "pg": "8.13.3" }
+}
