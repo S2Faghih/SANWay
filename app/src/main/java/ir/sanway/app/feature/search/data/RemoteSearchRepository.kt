@@ -20,7 +20,7 @@ class FoodPagingSource(
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, SearchHit> {
         val offset = params.key ?: 0
         return try {
-            val page = request { api.search(auth, query, kind.name, offset, params.loadSize.coerceAtMost(50)) }
+            val page = request { api.search(auth, query, kind.name, offset, params.loadSize.coerceAtMost(SEARCH_PAGE_SIZE)) }
             LoadResult.Page(page.items, null, page.nextOffset)
         } catch (e: CancellationException) { throw e }
           catch (e: Exception) { LoadResult.Error(e) }
@@ -28,7 +28,7 @@ class FoodPagingSource(
 }
 class RemoteSearchRepository(private val api: FoodApi, private val dao: FoodDao, private val session: FoodSession) : SearchRepository {
     override fun search(query: String, kind: SearchKind): Flow<PagingData<SearchHit>> = Pager(
-        config = PagingConfig(pageSize = SEARCH_PAGE_SIZE, initialLoadSize = SEARCH_PAGE_SIZE, enablePlaceholders = false),
+        config = PagingConfig(pageSize = SEARCH_PAGE_SIZE, initialLoadSize = SEARCH_PAGE_SIZE, prefetchDistance = 2, enablePlaceholders = false),
         pagingSourceFactory = { FoodPagingSource(api, "Bearer ${session.token}", query, kind) }
     ).flow
     override fun history() = dao.history(session.accountId).map { rows -> rows.map { SearchHistory(it.query, SearchKind.valueOf(it.kind)) } }

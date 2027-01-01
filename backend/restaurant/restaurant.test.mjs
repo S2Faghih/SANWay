@@ -31,10 +31,16 @@ test('server authenticates and paginates real restaurant and food searches', asy
   assert.equal((await call(null, '/search')).status,401);
   const a = await call(A,'/search?kind=RESTAURANT&limit=12');
   const b = await call(A,'/search?kind=RESTAURANT&limit=12&offset=12');
+  const c = await call(A,'/search?kind=RESTAURANT&limit=12&offset=24');
   assert.equal(a.data.items.length,12);
   assert.equal(a.data.nextOffset,12);
   assert.equal(b.data.items.length,12);
-  assert.ok(!b.data.items.some(x => a.data.items.some(y => y.restaurant.id === x.restaurant.id)));
+  assert.equal(b.data.nextOffset,24);
+  assert.equal(c.data.items.length,8);
+  assert.equal(c.data.nextOffset,null);
+  const all = [...a.data.items, ...b.data.items, ...c.data.items];
+  assert.equal(new Set(all.map(x => x.restaurant.id)).size,32);
+  console.log('Verified pages: 12 + 12 + 8 = 32 distinct restaurants');
   for (const term of ['Pizza','Kebab','پیتزا','کباب']) {
     const r = await call(A,'/search?kind=FOOD&q='+encodeURIComponent(term)+'&limit=12');
     assert.equal(r.status,200);
