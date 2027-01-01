@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="sanway_launcher_background">#7310E4</color>
+    <color name="sanway_window_background_light">#F9F7FC</color>
+    <color name="sanway_window_background_dark">#16131D</color>
 </resources>
