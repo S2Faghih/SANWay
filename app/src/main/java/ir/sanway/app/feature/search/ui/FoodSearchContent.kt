@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
@@ -44,28 +45,64 @@ internal fun BrowseContent(state: FoodUiState, vm: FoodViewModel, dispatch: (Foo
             is LoadState.Error -> ErrorPanel((refresh.error as? FoodException)?.problem ?: FoodProblem.SERVER_ERROR) { results.retry() }
             is LoadState.NotLoading -> {
                 if (results.itemCount == 0) Text(stringResource(R.string.food_no_results))
-                else LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    items(results.itemCount, key = results.itemKey { it.id }) { index ->
-                        val hit = results[index] ?: return@items
-                        ElevatedCard(onClick = { dispatch(FoodEvent.OpenMenu(hit.restaurantId)) }, modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                Text(hit.food?.name ?: hit.restaurantName, style = MaterialTheme.typography.titleMedium)
-                                Text(hit.food?.let { hit.restaurantName } ?: hit.restaurant?.address.orEmpty(), style = MaterialTheme.typography.bodyMedium)
-                                hit.food?.let { food ->
-                                    Text(money(food.price), style = MaterialTheme.typography.titleSmall)
-                                    Status(food.isAvailable && hit.restaurantActive)
-                                    Button(enabled = food.isAvailable && hit.restaurantActive && state.online && !state.busy,
+                else {
+                    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(if (state.search.kind == SearchKind.FOOD) R.string.food_dishes else R.string.food_restaurants),
+                            style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.food_loaded_count, results.itemCount),
+                            modifier = Modifier.testTag("food-loaded-count"),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    LazyColumn(modifier = Modifier.testTag("food-search-list"), contentPadding = PaddingValues(bottom = Spacing.xl),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        items(results.itemCount, key = results.itemKey { it.id }) { index ->
+                            val hit = results[index] ?: return@items
+                            ElevatedCard(onClick = { dispatch(FoodEvent.OpenMenu(hit.restaurantId)) },
+                                modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                                val food = hit.food
+                                if (food == null) {
+                                    RestaurantCover(Modifier.fillMaxWidth().height(FoodSize.restaurantCover), hit.restaurantName)
+                                    Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                        Text(hit.restaurantName, Modifier.testTag("food-result-name"), style = MaterialTheme.typography.titleLarge)
+                                        Text(hit.restaurant?.address.orEmpty(), style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        FoodStatusChip(hit.restaurantActive, stringResource(if (hit.restaurantActive)
+                                            R.string.food_restaurant_open else R.string.food_restaurant_closed))
+                                    }
+                                } else {
+                                    Row(Modifier.padding(Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                                        verticalAlignment = Alignment.Top) {
+                                        DishPhoto(food, Modifier.size(FoodSize.thumbnail))
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                            Text(food.name, Modifier.testTag("food-result-name"), style = MaterialTheme.typography.titleMedium,
+                                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(hit.restaurantName, style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(money(food.price), color = MaterialTheme.colorScheme.primary,
+                                                style = MaterialTheme.typography.titleMedium)
+                                            FoodStatusChip(food.isAvailable && hit.restaurantActive, stringResource(
+                                                if (food.isAvailable && hit.restaurantActive) R.string.food_available else R.string.food_unavailable))
+                                        }
+                                    }
+                                    Button(modifier = Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.md),
+                                        enabled = food.isAvailable && hit.restaurantActive && state.online && !state.busy,
                                         onClick = { dispatch(FoodEvent.SearchSubmitted); dispatch(FoodEvent.Add(food, hit.restaurantActive)) }) {
                                         Text(stringResource(R.string.food_add_cart))
                                     }
-                                } ?: Status(hit.restaurantActive)
+                                }
                             }
                         }
-                    }
-                    when (val append = results.loadState.append) {
-                        is LoadState.Loading -> item { Loading() }
-                        is LoadState.Error -> item { ErrorPanel((append.error as? FoodException)?.problem ?: FoodProblem.SERVER_ERROR) { results.retry() } }
-                        else -> Unit
+                        when (val append = results.loadState.append) {
+                            is LoadState.Loading -> item { Loading() }
+                            is LoadState.Error -> item { ErrorPanel((append.error as? FoodException)?.problem ?: FoodProblem.SERVER_ERROR) { results.retry() } }
+                            is LoadState.NotLoading -> if (append.endOfPaginationReached) item {
+                                Text(stringResource(R.string.food_end_results), Modifier.fillMaxWidth().padding(Spacing.lg),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        }
                     }
                 }
             }

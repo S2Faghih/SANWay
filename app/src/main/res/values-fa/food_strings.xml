@@ -64,4 +64,9 @@
     <string name="food_demo_owner_a">رستوران الف</string>
     <string name="food_demo_owner_b">رستوران ب</string>
     <string name="food_demo_change">تغییر حساب آزمایشی</string>
+    <string name="food_loaded_count">%1$d مورد بارگذاری شده</string>
+    <string name="food_end_results">تمام نتایج نمایش داده شدند.</string>
+    <string name="food_no_photo">بدون تصویر</string>
+    <string name="food_menu_stats">%1$d غذا · %2$d موجود</string>
+    <string name="food_cart_items">%1$d مورد</string>
 </resources>

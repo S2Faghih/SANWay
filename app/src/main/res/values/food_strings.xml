@@ -64,4 +64,9 @@
     <string name="food_demo_owner_a">Restaurant A</string>
     <string name="food_demo_owner_b">Restaurant B</string>
     <string name="food_demo_change">Change test account</string>
+    <string name="food_loaded_count">%1$d loaded</string>
+    <string name="food_end_results">You have reached the end of the results.</string>
+    <string name="food_no_photo">No photo</string>
+    <string name="food_menu_stats">%1$d dishes · %2$d available</string>
+    <string name="food_cart_items">%1$d items</string>
 </resources>

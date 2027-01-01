@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.sanway.app.R
 import ir.sanway.app.core.design.Spacing
@@ -65,12 +66,13 @@ fun FoodFeatureScreen(session: FoodSession, onExit: () -> Unit) {
                 navigationIcon = { TextButton(onClick = back) { Text(stringResource(R.string.food_back)) } },
                 actions = {
                     if (state.role == FoodRole.CUSTOMER && state.page != FoodPage.CART)
-                        TextButton(modifier = Modifier.testTag("food-cart"), onClick = { dispatch(FoodEvent.ShowCart) }) { Text(stringResource(R.string.food_cart_count, state.cart.items.sumOf { it.quantity })) }
+                        FilledTonalButton(modifier = Modifier.testTag("food-cart"), onClick = { dispatch(FoodEvent.ShowCart) }) { Text(stringResource(R.string.food_cart_count, state.cart.items.sumOf { it.quantity })) }
                     else TextButton(enabled = !state.busy, onClick = { dispatch(FoodEvent.Refresh) }) { Text(stringResource(R.string.food_refresh)) }
                 }
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) }
+        snackbarHost = { SnackbarHost(snackbar) },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -105,38 +107,75 @@ private fun MenuContent(state: FoodUiState, dispatch: (FoodEvent) -> Unit) {
         TextButton(onClick = { dispatch(FoodEvent.Refresh) }, enabled = !state.busy) { Text(stringResource(R.string.food_retry)) }
     }
     val menu = state.menu ?: return
-    LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text(menu.restaurant.name, style = MaterialTheme.typography.headlineSmall)
-                    Text(menu.restaurant.address)
-                    Text(stringResource(if (menu.restaurant.isActive) R.string.food_restaurant_open else R.string.food_restaurant_closed))
+            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    RestaurantCover(Modifier.fillMaxWidth().height(FoodSize.cover), menu.restaurant.name)
+                    Column(Modifier.padding(horizontal = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Text(menu.restaurant.name, style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(menu.restaurant.address, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            style = MaterialTheme.typography.bodyMedium)
+                        FoodStatusChip(menu.restaurant.isActive, stringResource(if (menu.restaurant.isActive)
+                            R.string.food_restaurant_open else R.string.food_restaurant_closed))
+                        Text(stringResource(R.string.food_menu_stats, menu.foods.size, menu.foods.count { it.isAvailable }),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
                     if (owner) {
-                        OutlinedButton(enabled = editable, onClick = { dispatch(FoodEvent.EditProfile) }) { Text(stringResource(R.string.food_edit_restaurant)) }
-                        Button(enabled = editable, onClick = { dispatch(FoodEvent.EditDish(null)) }) { Text(stringResource(R.string.food_add_dish)) }
-                    } else TextButton(enabled = !state.busy, onClick = { dispatch(FoodEvent.Refresh) }) { Text(stringResource(R.string.food_refresh)) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            OutlinedButton(modifier = Modifier.weight(1f), enabled = editable, onClick = { dispatch(FoodEvent.EditProfile) }) {
+                                Text(stringResource(R.string.food_edit_restaurant))
+                            }
+                            Button(modifier = Modifier.weight(1f), enabled = editable, onClick = { dispatch(FoodEvent.EditDish(null)) }) {
+                                Text(stringResource(R.string.food_add_dish))
+                            }
+                        }
+                    } else TextButton(enabled = !state.busy, onClick = { dispatch(FoodEvent.Refresh) }) {
+                        Text(stringResource(R.string.food_refresh))
+                    }
                 }
             }
         }
+        item { Text(stringResource(R.string.food_menu), style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(top = Spacing.sm)) }
         if (menu.foods.isEmpty()) item { Text(stringResource(R.string.food_empty_menu)) }
         items(menu.foods, key = { it.id }) { dish ->
-            ElevatedCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text(dish.name, style = MaterialTheme.typography.titleMedium)
-                    if (dish.description.isNotBlank()) Text(dish.description)
-                    Text(money(dish.price), style = MaterialTheme.typography.titleSmall)
-                    Status(dish.isAvailable && (owner || menu.restaurant.isActive))
+            ElevatedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
+                        DishPhoto(dish, Modifier.size(FoodSize.thumbnail))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            Text(dish.name, style = MaterialTheme.typography.titleMedium)
+                            if (dish.description.isNotBlank()) Text(dish.description,
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text(money(dish.price), style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary)
+                            val available = dish.isAvailable && (owner || menu.restaurant.isActive)
+                            FoodStatusChip(available, stringResource(if (available) R.string.food_available else R.string.food_unavailable))
+                        }
+                    }
                     if (owner) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            Text(stringResource(R.string.food_available))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            Text(stringResource(R.string.food_available), Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium)
                             Switch(checked = dish.isAvailable, enabled = editable, onCheckedChange = { dispatch(FoodEvent.ToggleAvailability(dish)) })
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            OutlinedButton(enabled = editable, onClick = { dispatch(FoodEvent.EditDish(dish)) }) { Text(stringResource(R.string.food_edit)) }
-                            TextButton(enabled = editable, onClick = { dispatch(FoodEvent.DeleteRequest(dish)) }) { Text(stringResource(R.string.food_delete)) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            OutlinedButton(modifier = Modifier.weight(1f), enabled = editable, onClick = { dispatch(FoodEvent.EditDish(dish)) }) {
+                                Text(stringResource(R.string.food_edit))
+                            }
+                            TextButton(modifier = Modifier.weight(1f), enabled = editable, onClick = { dispatch(FoodEvent.DeleteRequest(dish)) },
+                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                                Text(stringResource(R.string.food_delete))
+                            }
                         }
-                    } else Button(enabled = dish.isAvailable && menu.restaurant.isActive && !state.busy && state.online && !state.menuStale,
+                    } else Button(modifier = Modifier.fillMaxWidth(), enabled = dish.isAvailable && menu.restaurant.isActive && !state.busy && state.online && !state.menuStale,
                         onClick = { dispatch(FoodEvent.Add(dish, menu.restaurant.isActive)) }) { Text(stringResource(R.string.food_add_cart)) }
                 }
             }
