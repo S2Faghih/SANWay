@@ -9,6 +9,7 @@ import ir.sanway.app.feature.wallet.data.WalletApi
 import ir.sanway.app.feature.wallet.domain.WalletRepository
 import ir.sanway.app.feature.wallet.domain.WalletUseCases
 import ir.sanway.app.feature.wallet.ui.WalletViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
@@ -23,7 +24,7 @@ val walletModule = module {
     single {
         PendingTopUpStore(
             PreferenceDataStoreFactory.create(
-                scope = CoroutineScope(get(named("io")) + SupervisorJob()),
+                scope = CoroutineScope(get<CoroutineDispatcher>(named("io")) + SupervisorJob()),
                 produceFile = { androidContext().preferencesDataStoreFile("sanway_wallet") }
             )
         )

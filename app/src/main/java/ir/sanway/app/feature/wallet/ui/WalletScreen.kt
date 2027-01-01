@@ -24,7 +24,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,12 +41,11 @@ import ir.sanway.app.feature.wallet.domain.WalletTransactionStatus
 import ir.sanway.app.feature.wallet.domain.WalletTransactionType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
+import java.text.DateFormat
 import java.text.NumberFormat
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun WalletRoute(
@@ -220,8 +218,11 @@ private fun statusText(status: WalletTransactionStatus) = when (status) {
 private fun formatToman(amount: Long): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(amount)
 
 private fun formatTime(value: String): String = runCatching {
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-        .withLocale(Locale.getDefault())
-        .withZone(ZoneId.systemDefault())
-        .format(Instant.parse(value))
+    val normalized = if (value.endsWith("Z") && value.substringBefore('Z').contains('.')) value
+        else value.removeSuffix("Z") + ".000Z"
+    val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+    val parsed = parser.parse(normalized) ?: return@runCatching value
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, Locale.getDefault()).format(parsed)
 }.getOrDefault(value)

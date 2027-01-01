@@ -22,15 +22,20 @@ import ir.sanway.app.feature.wallet.domain.WalletRole
 import ir.sanway.app.feature.wallet.domain.WalletSession
 
 private const val DEMO_ROUTE = "wallet-demo"
-private const val BASE_URL = "http://127.0.0.1:8787/api/v1/"
 
-private data class DemoAccount(val label: Int, val session: WalletSession)
+/** Debug-only. Tests can point this at a local proxy before a session is opened. */
+object WalletDemoConfig {
+    const val DEFAULT_BASE_URL = "http://127.0.0.1:8787/api/v1/"
+    @Volatile var baseUrl: String = DEFAULT_BASE_URL
+}
+
+private data class DemoAccount(val label: Int, val accountId: String, val role: WalletRole, val token: String)
 
 private val demoAccounts = listOf(
-    DemoAccount(R.string.food_demo_customer_a, WalletSession("10000000-0000-4000-8000-000000000001", WalletRole.CUSTOMER, "sanway-demo-customer-a", BASE_URL)),
-    DemoAccount(R.string.wallet_demo_driver, WalletSession("50000000-0000-4000-8000-000000000001", WalletRole.DRIVER, "sanway-demo-driver-a", BASE_URL)),
-    DemoAccount(R.string.food_demo_owner_a, WalletSession("20000000-0000-4000-8000-000000000001", WalletRole.RESTAURANT, "sanway-demo-owner-a", BASE_URL)),
-    DemoAccount(R.string.wallet_demo_courier, WalletSession("60000000-0000-4000-8000-000000000001", WalletRole.COURIER, "sanway-demo-courier-a", BASE_URL))
+    DemoAccount(R.string.food_demo_customer_a, "10000000-0000-4000-8000-000000000001", WalletRole.CUSTOMER, "sanway-demo-customer-a"),
+    DemoAccount(R.string.wallet_demo_driver, "50000000-0000-4000-8000-000000000001", WalletRole.DRIVER, "sanway-demo-driver-a"),
+    DemoAccount(R.string.food_demo_owner_a, "20000000-0000-4000-8000-000000000001", WalletRole.RESTAURANT, "sanway-demo-owner-a"),
+    DemoAccount(R.string.wallet_demo_courier, "60000000-0000-4000-8000-000000000001", WalletRole.COURIER, "sanway-demo-courier-a")
 )
 
 @Composable
@@ -63,7 +68,10 @@ fun NavGraphBuilder.walletDemoGraph(navController: NavHostController) {
         if (account == null) {
             TextButton(onClick = { navController.popBackStack() }) { Text(stringResource(R.string.wallet_back)) }
         } else {
-            WalletRoute(account.session, onExit = { navController.popBackStack() })
+            WalletRoute(
+                WalletSession(account.accountId, account.role, account.token, WalletDemoConfig.baseUrl),
+                onExit = { navController.popBackStack() }
+            )
         }
     }
 }

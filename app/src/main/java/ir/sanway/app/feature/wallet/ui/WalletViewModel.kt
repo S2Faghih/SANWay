@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -54,14 +56,17 @@ class WalletViewModel(
     private val _effects = MutableSharedFlow<WalletEffect>(extraBufferCapacity = 4)
     val effects = _effects.asSharedFlow()
     private var submitJob: Job? = null
+    private var started = false
+    private var storedPending: PendingTopUp? = null
 
     init {
-        viewModelScope.launch {
-            wallet.observePending(session.accountId).collect { pending ->
+        wallet.observePending(session.accountId)
+            .onEach { pending ->
+                storedPending = pending
                 _uiState.update { it.copy(pending = pending) }
-                if (pending != null && submitJob?.isActive != true) resolve(pending)
+                if (pending != null && !started) resolve(pending)
             }
-        }
+            .launchIn(viewModelScope)
         refresh()
     }
 
@@ -74,7 +79,7 @@ class WalletViewModel(
             }
             WalletEvent.TopUp -> startNewTopUp()
             WalletEvent.Retry -> {
-                val pending = _uiState.value.pending
+                val pending = storedPending
                 if (pending != null) resolve(pending) else refresh()
             }
         }
@@ -95,7 +100,10 @@ class WalletViewModel(
 
     private fun resolve(pending: PendingTopUp) {
         if (pending.accountId != session.accountId || submitJob?.isActive == true) return
-        submitJob = viewModelScope.launch {
+        started = true
+        val operation = Job(viewModelScope.coroutineContext[Job])
+        submitJob = operation
+        viewModelScope.launch(operation) {
             _uiState.update { it.copy(submitting = true, error = null, offline = false) }
             try {
                 wallet.savePending(pending)
@@ -117,6 +125,8 @@ class WalletViewModel(
                 if (definitive) wallet.clearPending(session.accountId, pending.requestId)
                 _uiState.update { it.copy(submitting = false, offline = error.problem == WalletProblem.OFFLINE, error = error.problem) }
                 _effects.tryEmit(WalletEffect.Failed(error.problem))
+            } finally {
+                if (submitJob === operation) submitJob = null
             }
         }
     }
