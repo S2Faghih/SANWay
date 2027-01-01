@@ -59,6 +59,7 @@ sealed interface FoodEvent {
     data object SaveEditor : FoodEvent
     data object CloseEditor : FoodEvent
     data class ToggleAvailability(val food: Food) : FoodEvent
+    data object ToggleRestaurantActivity : FoodEvent
     data class DeleteRequest(val food: Food) : FoodEvent
     data object ConfirmDelete : FoodEvent
     data object CancelDelete : FoodEvent
@@ -117,7 +118,7 @@ class FoodViewModel(
         when (event) {
             is FoodEvent.Query -> changeSearch(event.value.take(100), state.search.kind)
             is FoodEvent.Kind -> changeSearch(state.search.query, event.value)
-            is FoodEvent.OpenMenu -> if (session.role == FoodRole.CUSTOMER) {
+            is FoodEvent.OpenMenu -> if (session.role == FoodRole.CUSTOMER && !state.busy) {
                 rememberSearch()
                 _uiState.update { it.copy(page = FoodPage.MENU, selectedRestaurantId = event.restaurantId, menu = null, menuError = null, menuStale = false) }
                 loadMenu()
@@ -155,6 +156,9 @@ class FoodViewModel(
             is FoodEvent.ProfileInput -> if (!state.busy) _uiState.update { it.copy(editor = Editor.Profile(event.value), editorError = null) }
             FoodEvent.SaveEditor -> saveEditor()
             FoodEvent.CloseEditor -> if (!state.busy) _uiState.update { it.copy(editor = null, editorError = null) }
+            FoodEvent.ToggleRestaurantActivity -> if (ownerCanEdit(state)) state.menu?.restaurant?.let { r ->
+                mutateMenu { restaurants.updateRestaurant(r.id, RestaurantDraft(r.name, r.address, !r.isActive)) }
+            }
             is FoodEvent.ToggleAvailability -> if (ownerCanEdit(state)) state.menu?.restaurant?.id?.let { id ->
                 mutateMenu { restaurants.saveFood(id, event.food.id, event.food.toDraft().copy(isAvailable = !event.food.isAvailable)) }
             }
@@ -242,7 +246,7 @@ class FoodViewModel(
         }
     }
     private fun ownerCanEdit(state: FoodUiState) =
-        session.role == FoodRole.RESTAURANT && state.menu != null && !state.menuStale && !state.menuLoading && !state.busy
+        session.role == FoodRole.RESTAURANT && state.online && state.menu != null && !state.menuStale && !state.menuLoading && !state.busy
 
     private fun saveEditor() {
         val state = _uiState.value

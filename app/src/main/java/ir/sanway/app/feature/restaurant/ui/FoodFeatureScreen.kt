@@ -3,7 +3,14 @@ import ir.sanway.app.feature.cart.ui.CartContent
 import ir.sanway.app.feature.search.ui.BrowseContent
 import ir.sanway.app.feature.search.ui.HistoryDialog
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import ir.sanway.app.core.design.FoodDesign
+import ir.sanway.app.core.design.FoodTheme
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -28,9 +35,14 @@ import org.koin.core.parameter.parametersOf
 import java.text.NumberFormat
 import kotlinx.coroutines.flow.collect
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FoodFeatureScreen(session: FoodSession, onExit: () -> Unit) {
+    FoodTheme { FoodFeatureContent(session, onExit) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FoodFeatureContent(session: FoodSession, onExit: () -> Unit) {
     val vm = koinViewModel<FoodViewModel>(
         key = "food-${session.accountId}-${session.role}",
         parameters = { parametersOf(session) }
@@ -54,29 +66,61 @@ fun FoodFeatureScreen(session: FoodSession, onExit: () -> Unit) {
         else onExit()
     }
     BackHandler(onBack = back)
+    val count = state.cart.items.sumOf { it.quantity }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(when (state.page) {
-                    FoodPage.BROWSE -> R.string.food_browse
-                    FoodPage.MENU -> R.string.food_menu
-                    FoodPage.CART -> R.string.food_cart
-                    FoodPage.MANAGE -> R.string.food_manage
-                })) },
-                navigationIcon = { TextButton(onClick = back) { Text(stringResource(R.string.food_back)) } },
+                title = {
+                    when (state.page) {
+                        FoodPage.BROWSE -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally)) {
+                            Image(painterResource(R.drawable.sanway_brand_mark), null, Modifier.size(FoodDesign.mark).clip(MaterialTheme.shapes.small))
+                            Column {
+                                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+                                Text(stringResource(R.string.food_section), style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        FoodPage.MENU -> Text(state.menu?.restaurant?.let { demoLocalized(it.name, it.id) }
+                            ?: stringResource(R.string.food_menu), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        FoodPage.CART -> Column {
+                            Text(stringResource(R.string.food_cart))
+                            Text(stringResource(R.string.food_cart_items, count), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        FoodPage.MANAGE -> Text(stringResource(R.string.food_manage), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
+                navigationIcon = { FoodIconAction(R.drawable.food_ic_back, R.string.food_back, Modifier.testTag("food-back"), onClick = back) },
                 actions = {
+                    if (state.page != FoodPage.BROWSE)
+                        FoodIconAction(R.drawable.food_ic_refresh, R.string.food_refresh, enabled = !state.busy) { dispatch(FoodEvent.Refresh) }
                     if (state.role == FoodRole.CUSTOMER && state.page != FoodPage.CART)
-                        FilledTonalButton(modifier = Modifier.testTag("food-cart"), onClick = { dispatch(FoodEvent.ShowCart) }) { Text(stringResource(R.string.food_cart_count, state.cart.items.sumOf { it.quantity })) }
-                    else TextButton(enabled = !state.busy, onClick = { dispatch(FoodEvent.Refresh) }) { Text(stringResource(R.string.food_refresh)) }
-                }
+                        IconButton(onClick = { dispatch(FoodEvent.ShowCart) }, modifier = Modifier.testTag("food-cart")) {
+                            BadgedBox(badge = { if (count > 0) Badge { Text(NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(count)) } }) {
+                                FoodIcon(R.drawable.food_ic_cart, stringResource(R.string.food_cart_count, count))
+                            }
+                        }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
+        },
+        bottomBar = {
+            if (state.role == FoodRole.CUSTOMER) {
+                when (state.page) {
+                    FoodPage.BROWSE, FoodPage.CART -> FoodCustomerNavigation(state, dispatch)
+                    FoodPage.MENU -> if (count > 0) FoodQuickCart(state, dispatch)
+                    FoodPage.MANAGE -> Unit
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (!state.online) Text(stringResource(R.string.food_offline), color = MaterialTheme.colorScheme.error)
+            if (!state.online) Text(stringResource(R.string.food_offline), color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall)
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             when (state.page) {
                 FoodPage.BROWSE -> BrowseContent(state, vm, dispatch)
@@ -90,9 +134,52 @@ fun FoodFeatureScreen(session: FoodSession, onExit: () -> Unit) {
     state.deleteFood?.let { food ->
         AlertDialog(onDismissRequest = { dispatch(FoodEvent.CancelDelete) },
             title = { Text(stringResource(R.string.food_delete)) },
-            text = { Text(stringResource(R.string.food_delete_confirm, food.name)) },
+            text = { Text(stringResource(R.string.food_delete_confirm, displayFoodName(food))) },
             confirmButton = { TextButton(onClick = { dispatch(FoodEvent.ConfirmDelete) }) { Text(stringResource(R.string.food_delete)) } },
             dismissButton = { TextButton(onClick = { dispatch(FoodEvent.CancelDelete) }) { Text(stringResource(R.string.food_cancel)) } })
+    }
+}
+
+@Composable
+private fun FoodCustomerNavigation(state: FoodUiState, dispatch: (FoodEvent) -> Unit) {
+    val count = state.cart.items.sumOf { it.quantity }
+    val navigationColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedTextColor = MaterialTheme.colorScheme.primary,
+        indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Surface(color = MaterialTheme.colorScheme.background, shadowElevation = Spacing.xs) {
+        NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
+            NavigationBarItem(colors = navigationColors, selected = state.page == FoodPage.BROWSE && !state.historyOpen,
+                onClick = { dispatch(FoodEvent.Browse) }, icon = { FoodIcon(R.drawable.food_ic_search) },
+                label = { Text(stringResource(R.string.food_explore)) })
+            NavigationBarItem(colors = navigationColors, selected = state.historyOpen, onClick = { dispatch(FoodEvent.OpenHistory) },
+                icon = { FoodIcon(R.drawable.food_ic_history) }, label = { Text(stringResource(R.string.food_history)) })
+            NavigationBarItem(colors = navigationColors, selected = state.page == FoodPage.CART, onClick = { dispatch(FoodEvent.ShowCart) },
+                icon = { BadgedBox(badge = { if (count > 0) Badge { Text(NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(count)) } }) { FoodIcon(R.drawable.food_ic_cart) } },
+                label = { Text(stringResource(R.string.food_cart)) })
+        }
+    }
+}
+
+@Composable
+private fun FoodQuickCart(state: FoodUiState, dispatch: (FoodEvent) -> Unit) {
+    Surface(shadowElevation = Spacing.xs, color = MaterialTheme.colorScheme.background) {
+        Button(onClick = { dispatch(FoodEvent.ShowCart) },
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(Spacing.lg),
+            shape = MaterialTheme.shapes.large,
+            contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md)) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.food_cart_items, state.cart.items.sumOf { it.quantity }),
+                    style = MaterialTheme.typography.labelSmall)
+                Text(money(state.cart.total), style = MaterialTheme.typography.titleMedium)
+            }
+            Text(stringResource(R.string.food_view_cart))
+            Spacer(Modifier.width(Spacing.sm))
+            FoodIcon(R.drawable.food_ic_next)
+        }
     }
 }
 
@@ -100,84 +187,118 @@ fun FoodFeatureScreen(session: FoodSession, onExit: () -> Unit) {
 private fun MenuContent(state: FoodUiState, dispatch: (FoodEvent) -> Unit) {
     val owner = state.role == FoodRole.RESTAURANT
     val editable = owner && state.online && !state.menuStale && !state.menuLoading && !state.busy
-    if (state.menuLoading) Loading()
-    state.menuError?.let { ErrorPanel(it) { dispatch(FoodEvent.Refresh) } }
-    if (state.menuStale) {
-        Text(stringResource(R.string.food_cached), color = MaterialTheme.colorScheme.error)
-        TextButton(onClick = { dispatch(FoodEvent.Refresh) }, enabled = !state.busy) { Text(stringResource(R.string.food_retry)) }
+    val menu = state.menu
+    if (menu == null) {
+        if (state.menuLoading) FoodLoadingRows()
+        state.menuError?.let { ErrorPanel(it) { dispatch(FoodEvent.Refresh) } }
+        return
     }
-    val menu = state.menu ?: return
-    LazyColumn(contentPadding = PaddingValues(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.xl)) {
+        if (state.menuLoading) item { Loading() }
+        state.menuError?.let { problem -> item { ErrorPanel(problem) { dispatch(FoodEvent.Refresh) } } }
+        if (state.menuStale) item {
+            Text(stringResource(R.string.food_cached), color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { dispatch(FoodEvent.Refresh) }, enabled = !state.busy) { Text(stringResource(R.string.food_retry)) }
+        }
         item {
-            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    RestaurantCover(Modifier.fillMaxWidth().height(FoodSize.cover), menu.restaurant.name)
-                    Column(Modifier.padding(horizontal = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Text(menu.restaurant.name, style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(menu.restaurant.address, color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.bodyMedium)
-                        FoodStatusChip(menu.restaurant.isActive, stringResource(if (menu.restaurant.isActive)
-                            R.string.food_restaurant_open else R.string.food_restaurant_closed))
-                        Text(stringResource(R.string.food_menu_stats, menu.foods.size, menu.foods.count { it.isAvailable }),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                    if (owner) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            OutlinedButton(modifier = Modifier.weight(1f), enabled = editable, onClick = { dispatch(FoodEvent.EditProfile) }) {
-                                Text(stringResource(R.string.food_edit_restaurant))
-                            }
-                            Button(modifier = Modifier.weight(1f), enabled = editable, onClick = { dispatch(FoodEvent.EditDish(null)) }) {
-                                Text(stringResource(R.string.food_add_dish))
-                            }
+            Column(Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    RestaurantCover(Modifier.size(FoodDesign.headerPhoto), menu.restaurant.name)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Text(demoLocalized(menu.restaurant.name, menu.restaurant.id), style = MaterialTheme.typography.titleLarge,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        FoodAddress(demoLocalized(menu.restaurant.address, menu.restaurant.id))
+                        if (owner) FoodStatus(menu.restaurant.isActive,
+                            if (menu.restaurant.isActive) R.string.food_restaurant_open else R.string.food_restaurant_closed)
+                        else Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                            FoodStatus(menu.restaurant.isActive, if (menu.restaurant.isActive) R.string.food_open else R.string.food_closed)
+                            Text(stringResource(R.string.food_dish_count, menu.foods.size),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
-                    } else TextButton(enabled = !state.busy, onClick = { dispatch(FoodEvent.Refresh) }) {
-                        Text(stringResource(R.string.food_refresh))
+                    }
+                    if (owner) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val description = stringResource(R.string.food_toggle_restaurant)
+                        Switch(checked = menu.restaurant.isActive, enabled = editable,
+                            modifier = Modifier.testTag("food-restaurant-activity").semantics { contentDescription = description },
+                            onCheckedChange = { dispatch(FoodEvent.ToggleRestaurantActivity) })
+                        FoodIconAction(R.drawable.food_ic_edit, R.string.food_edit_restaurant,
+                            enabled = editable) { dispatch(FoodEvent.EditProfile) }
+                    }
+                }
+                if (owner) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        MenuStat(Modifier.weight(1f), R.drawable.food_ic_menu,
+                            menu.foods.size, R.string.food_dishes, false)
+                        MenuStat(Modifier.weight(1f), R.drawable.food_ic_check,
+                            menu.foods.count { it.isAvailable }, R.string.food_available, true)
                     }
                 }
             }
         }
-        item { Text(stringResource(R.string.food_menu), style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(top = Spacing.sm)) }
-        if (menu.foods.isEmpty()) item { Text(stringResource(R.string.food_empty_menu)) }
+        item {
+            Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.food_menu_heading), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                if (owner) Button(onClick = { dispatch(FoodEvent.EditDish(null)) }, enabled = editable,
+                    contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm)) {
+                    FoodIcon(R.drawable.food_ic_plus)
+                    Spacer(Modifier.width(Spacing.xs))
+                    Text(stringResource(R.string.food_add_dish))
+                }
+            }
+        }
+        if (menu.foods.isEmpty()) item { Text(stringResource(R.string.food_empty_menu), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(menu.foods, key = { it.id }) { dish ->
-            ElevatedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
-                        DishPhoto(dish, Modifier.size(FoodSize.thumbnail))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            Text(dish.name, style = MaterialTheme.typography.titleMedium)
-                            if (dish.description.isNotBlank()) Text(dish.description,
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            Text(money(dish.price), style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary)
-                            val available = dish.isAvailable && (owner || menu.restaurant.isActive)
-                            FoodStatusChip(available, stringResource(if (available) R.string.food_available else R.string.food_unavailable))
+            val available = dish.isAvailable && (owner || menu.restaurant.isActive)
+            Row(Modifier.fillMaxWidth().padding(vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                DishPhoto(dish, Modifier.size(if (owner) FoodDesign.ownerDishPhoto else FoodDesign.dishPhoto))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(displayFoodName(dish), style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (!owner && dish.description.isNotBlank()) Text(displayFoodDescription(dish),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(money(dish.price), style = MaterialTheme.typography.labelLarge,
+                        color = if (available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!available) FoodStatus(false, R.string.food_unavailable)
+                }
+                if (owner) {
+                    val description = stringResource(R.string.food_toggle_dish, displayFoodName(dish))
+                    Switch(checked = dish.isAvailable, enabled = editable,
+                        modifier = Modifier.semantics { contentDescription = description },
+                        onCheckedChange = { dispatch(FoodEvent.ToggleAvailability(dish)) })
+                    var actions by remember(dish.id) { mutableStateOf(false) }
+                    Box {
+                        FoodIconAction(R.drawable.food_ic_more, R.string.food_more_actions, enabled = editable) { actions = true }
+                        DropdownMenu(expanded = actions, onDismissRequest = { actions = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.food_edit)) },
+                                leadingIcon = { FoodIcon(R.drawable.food_ic_edit) }, enabled = editable,
+                                onClick = { actions = false; dispatch(FoodEvent.EditDish(dish)) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.food_delete), color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = { FoodIcon(R.drawable.food_ic_trash, tint = MaterialTheme.colorScheme.error) }, enabled = editable,
+                                onClick = { actions = false; dispatch(FoodEvent.DeleteRequest(dish)) })
                         }
                     }
-                    if (owner) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            Text(stringResource(R.string.food_available), Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium)
-                            Switch(checked = dish.isAvailable, enabled = editable, onCheckedChange = { dispatch(FoodEvent.ToggleAvailability(dish)) })
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            OutlinedButton(modifier = Modifier.weight(1f), enabled = editable, onClick = { dispatch(FoodEvent.EditDish(dish)) }) {
-                                Text(stringResource(R.string.food_edit))
-                            }
-                            TextButton(modifier = Modifier.weight(1f), enabled = editable, onClick = { dispatch(FoodEvent.DeleteRequest(dish)) },
-                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                                Text(stringResource(R.string.food_delete))
-                            }
-                        }
-                    } else Button(modifier = Modifier.fillMaxWidth(), enabled = dish.isAvailable && menu.restaurant.isActive && !state.busy && state.online && !state.menuStale,
-                        onClick = { dispatch(FoodEvent.Add(dish, menu.restaurant.isActive)) }) { Text(stringResource(R.string.food_add_cart)) }
+                } else FoodAddAction(enabled = available && !state.busy && state.online && !state.menuStale && !state.menuLoading) {
+                    dispatch(FoodEvent.Add(dish, menu.restaurant.isActive))
                 }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+    }
+}
+
+@Composable
+private fun MenuStat(modifier: Modifier, icon: Int, count: Int, label: Int, accent: Boolean) {
+    Surface(modifier, shape = MaterialTheme.shapes.large,
+        color = if (accent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+        Row(Modifier.heightIn(min = FoodDesign.statMinHeight).padding(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            FoodIcon(icon, tint = MaterialTheme.colorScheme.primary)
+            Column {
+                Text(NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(count),
+                    style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(label), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -231,15 +352,9 @@ private fun SwitchField(label: Int, checked: Boolean, enabled: Boolean, onChange
     }
 }
 @Composable
-internal fun Status(available: Boolean) {
-    Text(stringResource(if (available) R.string.food_available else R.string.food_unavailable),
-        color = if (available) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.labelLarge)
-}
-@Composable
 internal fun Loading() {
     Row(Modifier.fillMaxWidth().padding(Spacing.lg), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator()
+        CircularProgressIndicator(Modifier.size(FoodDesign.icon))
         Spacer(Modifier.width(Spacing.md))
         Text(stringResource(R.string.food_loading))
     }

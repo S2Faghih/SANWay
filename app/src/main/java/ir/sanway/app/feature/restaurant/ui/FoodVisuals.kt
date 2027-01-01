@@ -3,7 +3,6 @@ package ir.sanway.app.feature.restaurant.ui
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,22 +13,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import ir.sanway.app.R
-import ir.sanway.app.core.design.Spacing
 import ir.sanway.app.feature.restaurant.domain.Food
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-/** Feature-level sizes shared by all food screens. */
-internal object FoodSize {
-    val thumbnail = 96.dp
-    val cover = 144.dp
-    val restaurantCover = 132.dp
-    val statusRadius = 24.dp
-}
 private const val MAX_PHOTO_BYTES = 4 * 1024 * 1024
 
 /** Bounded, HTTPS-only client image fetch. Bundled demo photos work offline. */
@@ -70,6 +60,7 @@ private suspend fun fetchPhoto(url: String): ImageBitmap? = withContext(Dispatch
 private fun demoPhoto(food: Food): Int? {
     // Only built-in seed dish names have matching illustrative photos; new dishes
     // without a URL use an honest neutral placeholder rather than a random photo.
+    if (!food.id.startsWith("40000000-0000-4000-8000-")) return null
     return when (food.name) {
         "Pizza Margherita | پیتزا مارگاریتا" -> R.drawable.food_photo_pizza
         "Kebab Koobideh | کباب کوبیده" -> R.drawable.food_photo_koobideh
@@ -99,8 +90,8 @@ internal fun DishPhoto(food: Food, modifier: Modifier = Modifier) {
             seed != null -> Image(painterResource(seed), contentDescription = null,
                 contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.food_no_photo), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FoodIcon(R.drawable.food_ic_photo, stringResource(R.string.food_no_photo),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -109,25 +100,17 @@ internal fun DishPhoto(food: Food, modifier: Modifier = Modifier) {
 @Composable
 internal fun RestaurantCover(modifier: Modifier = Modifier, name: String = "") {
     val photo = when {
-        name.startsWith("Purple Table", true) -> R.drawable.food_photo_pizza
-        name.startsWith("Urban Grill", true) -> R.drawable.food_photo_koobideh
-        name.startsWith("Olive Kitchen", true) -> R.drawable.food_photo_salad
-        name.startsWith("Saffron House", true) -> R.drawable.food_photo_chicken
-        name.startsWith("Basil Bowl", true) -> R.drawable.food_photo_bowl
-        name.startsWith("Night Bites", true) -> R.drawable.food_photo_falafel
+        name.startsWith("Purple Table", true) -> R.drawable.food_venue_purple
+        name.startsWith("Urban Grill", true) -> R.drawable.food_venue_grill
+        name.startsWith("Olive Kitchen", true) -> R.drawable.food_venue_olive
+        name.startsWith("Saffron House", true) -> R.drawable.food_venue_saffron
+        name.startsWith("Basil Bowl", true) -> R.drawable.food_venue_basil
+        name.startsWith("Night Bites", true) -> R.drawable.food_venue_night
+        name.startsWith("Garden Cafe", true) -> R.drawable.food_venue_garden
+        name.startsWith("Stone", true) -> R.drawable.food_venue_stone
+        name.startsWith("Teal", true) -> R.drawable.food_venue_teal
         else -> R.drawable.food_photo_restaurant
     }
     Image(painterResource(photo), contentDescription = null,
         contentScale = ContentScale.Crop, modifier = modifier.clip(MaterialTheme.shapes.large))
-}
-
-@Composable
-internal fun FoodStatusChip(available: Boolean, label: String) {
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(FoodSize.statusRadius),
-        color = if (available) colors.primaryContainer else colors.errorContainer,
-        contentColor = if (available) colors.onPrimaryContainer else colors.onErrorContainer) {
-        Text(label, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs),
-            style = MaterialTheme.typography.labelMedium)
-    }
 }

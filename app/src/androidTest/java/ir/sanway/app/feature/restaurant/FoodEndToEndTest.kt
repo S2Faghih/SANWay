@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import ir.sanway.app.MainActivity
 import ir.sanway.app.R
+import ir.sanway.app.feature.restaurant.ui.FoodLoadedCountKey
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +30,7 @@ class FoodEndToEndTest {
         compose.onNodeWithTag("food-field-${R.string.food_price}").performTextInput("180000")
         clickText(R.string.food_save)
         waitText(label(R.string.food_saved))
-        clickText(R.string.food_back)
+        compose.onNodeWithTag("food-back").performClick()
         clickText(R.string.food_demo_customer_b)
         clickText(R.string.food_dishes)
         compose.onNodeWithTag("food-search").performTextInput(name)
@@ -44,12 +45,38 @@ class FoodEndToEndTest {
         // The backend HTTP test also covers update, unavailable and delete; this test
         // deliberately verifies the owner -> customer UI-to-server flow.
     }
+    @Test fun ownerCanToggleRestaurantActivityThroughRealServer() {
+        clickText(R.string.food_demo)
+        clickText(R.string.food_demo_owner_a)
+        val toggle = hasTestTag("food-restaurant-activity")
+        fun waitForSwitch(checked: Boolean) {
+            val state = if (checked) isOn() else isOff()
+            compose.waitUntil(20_000) {
+                compose.onAllNodes(toggle and state and isEnabled()).fetchSemanticsNodes().size == 1
+            }
+        }
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(toggle and isEnabled()).fetchSemanticsNodes().size == 1
+        }
+        // Preserve the owner's existing activity status (even if it starts closed).
+        val initiallyOpen = compose.onAllNodes(toggle and isOn()).fetchSemanticsNodes().isNotEmpty()
+        compose.onNode(toggle).performClick()
+        try {
+            waitForSwitch(!initiallyOpen)
+            waitText(label(R.string.food_saved))
+        } finally {
+            if (compose.onAllNodes(toggle and (if (initiallyOpen) isOff() else isOn()) and isEnabled()).fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNode(toggle).performClick()
+                waitForSwitch(initiallyOpen)
+            }
+        }
+    }
+
     @Test fun restaurantSearchLoadsThreePagesOnScroll() {
         clickText(R.string.food_demo)
         clickText(R.string.food_demo_customer_a)
         fun waitCount(count: Int) {
-            val text = compose.activity.getString(R.string.food_loaded_count, count)
-            val match = hasTestTag("food-loaded-count") and hasText(text, substring = false)
+            val match = hasTestTag("food-loaded-count") and SemanticsMatcher.expectValue(FoodLoadedCountKey, count)
             compose.waitUntil(20_000) {
                 compose.onAllNodes(match, useUnmergedTree = true).fetchSemanticsNodes().size == 1
             }
@@ -76,13 +103,14 @@ class FoodEndToEndTest {
         waitText("Grilled Kebab", substring = true)
         assertTrue(compose.onAllNodesWithText("Mushroom Pizza", substring = true).fetchSemanticsNodes().isEmpty())
         search.performImeAction()
-        val add = compose.onAllNodesWithText(label(R.string.food_add_cart))
+        val add = compose.onAllNodes(hasContentDescription(label(R.string.food_add_cart)) and isEnabled() and hasClickAction())
         compose.waitUntil(20_000) { add.fetchSemanticsNodes().isNotEmpty() }
         add.onFirst().performClick()
         waitText(label(R.string.food_cart_updated))
         compose.onNodeWithTag("food-cart").performClick()
-        waitText(label(R.string.food_remove))
-        compose.onAllNodesWithText(label(R.string.food_remove)).onFirst().performClick()
+        val remove = compose.onAllNodes(hasContentDescription(label(R.string.food_remove)) and isEnabled() and hasClickAction())
+        compose.waitUntil(20_000) { remove.fetchSemanticsNodes().isNotEmpty() }
+        remove.onFirst().performClick()
         waitText(label(R.string.food_cart_updated))
     }
 }
