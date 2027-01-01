@@ -34,10 +34,34 @@ class FoodEndToEndTest {
         clickText(R.string.food_dishes)
         compose.onNodeWithTag("food-search").performTextInput(name)
         compose.onNodeWithTag("food-search").performImeAction()
-        waitText(name)
-        compose.onNodeWithText(name).assertExists()
+        // The editable search field also contains the same string. Match only
+        // the actual result title, not the query input or a merged parent node.
+        val result = hasTestTag("food-result-name") and hasText(name, substring = false)
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(result, useUnmergedTree = true).fetchSemanticsNodes().size == 1
+        }
+        compose.onNode(result, useUnmergedTree = true).assertIsDisplayed()
         // The backend HTTP test also covers update, unavailable and delete; this test
         // deliberately verifies the owner -> customer UI-to-server flow.
+    }
+    @Test fun restaurantSearchLoadsThreePagesOnScroll() {
+        clickText(R.string.food_demo)
+        clickText(R.string.food_demo_customer_a)
+        fun waitCount(count: Int) {
+            val text = compose.activity.getString(R.string.food_loaded_count, count)
+            val match = hasTestTag("food-loaded-count") and hasText(text, substring = false)
+            compose.waitUntil(20_000) {
+                compose.onAllNodes(match, useUnmergedTree = true).fetchSemanticsNodes().size == 1
+            }
+        }
+        waitCount(12)
+        val list = compose.onNodeWithTag("food-search-list")
+        list.performScrollToIndex(11)
+        waitCount(24)
+        list.performScrollToIndex(23)
+        waitCount(32)
+        list.performScrollToIndex(32)
+        waitText(label(R.string.food_end_results))
     }
     @Test fun customerSearchThenCartThroughRealServer() {
         clickText(R.string.food_demo)
