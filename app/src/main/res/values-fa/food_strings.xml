@@ -69,4 +69,21 @@
     <string name="food_no_photo">بدون تصویر</string>
     <string name="food_menu_stats">%1$d غذا · %2$d موجود</string>
     <string name="food_cart_items">%1$d مورد</string>
+    <string name="food_section">غذا</string>
+    <string name="food_explore">کاوش</string>
+    <string name="food_subtotal">جمع مبلغ غذا</string>
+    <string name="food_view_cart">مشاهده سبد خرید</string>
+    <string name="food_continue">ادامه جستجو</string>
+    <string name="food_open">باز</string>
+    <string name="food_closed">بسته</string>
+    <string name="food_dish_count">%1$d غذا</string>
+    <string name="food_more_actions">گزینه‌های بیشتر</string>
+    <string name="food_toggle_restaurant">وضعیت فعالیت رستوران</string>
+    <string name="food_toggle_dish">موجودی: %1$s</string>
+    <string name="food_increase">افزایش تعداد</string>
+    <string name="food_decrease">کاهش تعداد</string>
+    <string name="food_unit_price">هر عدد %1$s</string>
+    <string name="food_clear_search">پاک کردن جستجو</string>
+    <string name="food_empty_description">رستوران‌ها را ببینید و غذای دلخواهتان را اضافه کنید.</string>
+    <string name="food_menu_heading">منو</string>
 </resources>

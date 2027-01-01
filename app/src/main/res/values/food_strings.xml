@@ -69,4 +69,21 @@
     <string name="food_no_photo">No photo</string>
     <string name="food_menu_stats">%1$d dishes · %2$d available</string>
     <string name="food_cart_items">%1$d items</string>
+    <string name="food_section">Food</string>
+    <string name="food_explore">Explore</string>
+    <string name="food_subtotal">Subtotal</string>
+    <string name="food_view_cart">View cart</string>
+    <string name="food_continue">Continue exploring</string>
+    <string name="food_open">Open</string>
+    <string name="food_closed">Closed</string>
+    <string name="food_dish_count">%1$d dishes</string>
+    <string name="food_more_actions">More actions</string>
+    <string name="food_toggle_restaurant">Restaurant activity</string>
+    <string name="food_toggle_dish">Availability: %1$s</string>
+    <string name="food_increase">Increase quantity</string>
+    <string name="food_decrease">Decrease quantity</string>
+    <string name="food_unit_price">%1$s each</string>
+    <string name="food_clear_search">Clear search</string>
+    <string name="food_empty_description">Explore restaurants and add something you like.</string>
+    <string name="food_menu_heading">Menu</string>
 </resources>
