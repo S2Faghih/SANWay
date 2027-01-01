@@ -28,6 +28,8 @@ import ir.sanway.app.feature.restaurant.ui.FoodDemoButton
 import ir.sanway.app.feature.restaurant.ui.foodDemoGraph
 import ir.sanway.app.feature.ride.ui.RideRequestRoute
 import ir.sanway.app.feature.settings.ui.SettingsRoute
+import ir.sanway.app.feature.wallet.ui.WalletDemoButton
+import ir.sanway.app.feature.wallet.ui.walletDemoGraph
 
 const val FOUNDATION_ROUTE = "foundation"
 const val SETTINGS_ROUTE = "settings"
@@ -49,6 +51,7 @@ fun SANWayNavHost() {
             RideRequestRoute(onExit = { navController.popBackStack() })
         }
         foodDemoGraph(navController)
+        walletDemoGraph(navController)
     }
 }
 
@@ -98,6 +101,7 @@ private fun FoundationScreen(
                 Text(stringResource(R.string.foundation_open_ride))
             }
             FoodDemoButton(navController)
+            WalletDemoButton(navController)
         }
     }
 }
