@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -21,18 +22,22 @@ import ir.sanway.app.R
 import ir.sanway.app.core.design.ComponentSize
 import ir.sanway.app.core.design.Spacing
 
+import ir.sanway.app.feature.restaurant.ui.FoodDemoButton
+import ir.sanway.app.feature.restaurant.ui.foodDemoGraph
+
 private const val FOUNDATION_ROUTE = "foundation"
 
 @Composable
 fun SANWayNavHost() {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = FOUNDATION_ROUTE) {
-        composable(FOUNDATION_ROUTE) { FoundationScreen() }
+        composable(FOUNDATION_ROUTE) { FoundationScreen(navController) }
+        foodDemoGraph(navController)
     }
 }
 
 @Composable
-private fun FoundationScreen() {
+private fun FoundationScreen(navController: NavHostController) {
     Scaffold { innerPadding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(innerPadding).padding(Spacing.xl),
@@ -59,6 +64,7 @@ private fun FoundationScreen() {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            FoodDemoButton(navController)
         }
     }
 }
