@@ -49,6 +49,20 @@ test('server authenticates and paginates real restaurant and food searches', asy
   }
   assert.deepEqual((await call(A,'/search?q=zzzznonexistent')).data.items,[]);
 });
+test('fictional venue fixtures are distinct and never overwrite an existing demo database', async () => {
+  const first = await call(A,'/search?kind=RESTAURANT&limit=12');
+  const second = await call(A,'/search?kind=RESTAURANT&limit=12&offset=12');
+  const third = await call(A,'/search?kind=RESTAURANT&limit=12&offset=24');
+  const venues = [...first.data.items, ...second.data.items, ...third.data.items].map(x => x.restaurant);
+  assert.equal(new Set(venues.map(x => x.name)).size, 32);
+  assert.equal(new Set(venues.map(x => x.address)).size, 32);
+  assert.ok(venues.some(x => !x.isActive));
+  const before = (await call(OWNER,'/restaurants/mine')).data.restaurant;
+  await call(OWNER,rest,'PUT',{...before, address:'Test address'});
+  await seedDemo(db);
+  assert.equal((await call(OWNER,'/restaurants/mine')).data.restaurant.address,'Test address');
+  await call(OWNER,rest,'PUT',before);
+});
 test('restaurant-only writes, ownership, validation, version, price and availability', async () => {
   const before = (await call(A,menu)).data;
   const f = before.foods.find(x => x.id === foodId(1,1));

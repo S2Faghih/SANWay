@@ -51,3 +51,42 @@ The feature is independent of OTP, profile, notifications, settings, wallet and 
 ## Verification status at delivery
 
 The four backend HTTP integration tests passed on the local demo store. Pure Kotlin domain smoke checks (validation / amount / availability) passed. Android JUnit, Room and Compose tests are included. Full Android Gradle verification was attempted, but dependency resolution failed (HTTP 502 from the Maven mirror before Kotlin compilation). Their execution and the Android build require a working Gradle dependency connection and a connected device. Do not mark those tests as passed until they actually run.
+
+## Approved visual redesign — 1 January 2027
+
+All four food screens use the scoped `FoodTheme` and centralized `FoodDesign`
+tokens. This preserves the shared SANWay theme, locale selection, navigation
+entry point, Koin, repository contracts, Room and Paging 3 implementation.
+Search uses compact thumbnail rows, a segmented switch, and history; the
+customer menu uses compact rows and the actual cart summary; the manager has
+a direct activity switch (the existing authorized restaurant update API),
+availability switches and Edit/Delete menus; cart quantities and totals remain
+server-backed. Each icon action has a localized accessibility label.
+The visual mockup is a design reference rather than a source of factual prices,
+counts or availability. Real data, the existing approved logo, and server
+ordering are used. The bundled photos illustrate fictional demo restaurants
+and known fixture dishes; a new dish with no HTTPS photo has a placeholder.
+
+The optional fresh demo fixtures retain the same 32 restaurant IDs, 256 food
+IDs and account IDs. Their names/addresses/descriptions are more varied, with
+both open and closed restaurants. Existing SQLite databases are **not**
+overwritten. The app localizes bilingual demo data at display time; user-entered
+non-demo data is preserved. To see the new fixtures, stop the demo server and
+back up/rename `.local` before restarting. A clean *test-only* app data store
+may be needed because existing cached menu versions are intentionally protected.
+Do not reset a shared/test account database without checking with your team.
+
+The real server tests now include verification of distinct fixtures and
+non-destructive initialization, as well as previous pagination, permission,
+menu and cart tests. The UI tests match accessible icon buttons and verify
+the restaurant activity switch against the server; paging counts are retained
+as test semantics, not printed on the screen. Run the tests on the physical
+device with ADB reverse and the local server. Confirm both system themes and
+English/Persian layout, all error/retry/empty/loading states, and owner vs
+customer operations before merging.
+
+Verification for this redesign: five backend HTTP tests passed. Android
+Gradle execution was attempted but the Gradle distribution could not be
+downloaded (network unreachable) in the delivery environment. Android build,
+instrumented tests, rendering fidelity on a device and integration with team
+branches still require confirmation on your workstation.
